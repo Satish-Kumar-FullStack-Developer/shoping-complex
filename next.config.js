@@ -1,29 +1,61 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
+  // TypeScript configuration
   typescript: {
-    ignoreBuildErrors: true
+    tsconfigPath: './tsconfig.json'
   },
-  eslint: {
-    ignoreDuringBuilds: true
-  },
+  
+  // React configuration
+  reactStrictMode: true,
+  poweredByHeader: false,
+  
+  // Image optimization for better performance
   images: {
-    unoptimized: true,
+    unoptimized: false,
+    formats: ['image/avif', 'image/webp'],
     remotePatterns: [
       {
         protocol: 'https',
-        hostname: 'images.unsplash.com'
+        hostname: 'images.unsplash.com',
+        pathname: '/**'
       }
     ]
   },
+  
+  // Build optimization
   distDir: '.next',
   output: 'standalone',
+  compress: true,
+  
+  // Performance optimization
   experimental: {
-    appDir: true,
-    optimizePackageImports: ['@mui/icons-material', '@mui/material']
+    optimizePackageImports: ['@mui/icons-material', '@mui/material', 'lucide-react']
   },
-  poweredByHeader: false,
-  reactStrictMode: false,
-  swcMinify: true,
+  
+  // Security headers
+  headers: async () => {
+    return [
+      {
+        source: '/:path*',
+        headers: [
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff'
+          },
+          {
+            key: 'X-Frame-Options',
+            value: 'DENY'
+          },
+          {
+            key: 'X-XSS-Protection',
+            value: '1; mode=block'
+          }
+        ]
+      }
+    ];
+  },
+  
+  // Alias configuration
   turbopack: {
     resolveAlias: {
       '@': './src'

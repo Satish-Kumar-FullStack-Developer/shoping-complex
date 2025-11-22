@@ -113,6 +113,14 @@ export default function CheckoutPage() {
 
   const initializeRazorpay = async () => {
     try {
+      // Check if Razorpay key is configured
+      const razorpayKey = process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID;
+      if (!razorpayKey) {
+        setPaymentError('Razorpay is not configured. Please contact support.');
+        console.error('NEXT_PUBLIC_RAZORPAY_KEY_ID is not set');
+        return;
+      }
+
       // First create order on the server
       const response = await fetch('/api/payment/create-order', {
         method: 'POST',
@@ -125,46 +133,63 @@ export default function CheckoutPage() {
       });
 
       if (!response.ok) {
-        throw new Error('Failed to create order');
+        const errorData = await response.json();
+        throw new Error(errorData.error || 'Failed to create order');
       }
 
       const order = await response.json();
 
+      if (!order.id) {
+        throw new Error('Order ID not received from server');
+      }
+
       // Load Razorpay script
       if (!window.Razorpay) {
-        await new Promise((resolve) => {
+        await new Promise((resolve, reject) => {
           const script = document.createElement('script');
           script.src = 'https://checkout.razorpay.com/v1/checkout.js';
           script.onload = resolve;
+          script.onerror = () => reject(new Error('Failed to load Razorpay script'));
           document.body.appendChild(script);
         });
       }
 
       const options = {
-        key: process.env.NEXT_PUBLIC_RAZORPAY_KEY_ID,
+        key: razorpayKey,
         amount: order.amount,
-        currency: 'INR',
+        currency: order.currency || 'INR',
         name: 'Shopping Complex',
         description: 'Purchase from Shopping Complex',
         order_id: order.id,
         handler: async function (response: any) {
-          // Verify payment on success
-          const verificationResponse = await fetch('/api/payment/verify', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-            },
-            body: JSON.stringify({
-              razorpay_order_id: response.razorpay_order_id,
-              razorpay_payment_id: response.razorpay_payment_id,
-              razorpay_signature: response.razorpay_signature,
-            }),
-          });
+          try {
+            // Verify payment on success
+            const verificationResponse = await fetch('/api/payment/verify', {
+              method: 'POST',
+              headers: {
+                'Content-Type': 'application/json',
+              },
+              body: JSON.stringify({
+                razorpay_order_id: response.razorpay_order_id,
+                razorpay_payment_id: response.razorpay_payment_id,
+                razorpay_signature: response.razorpay_signature,
+              }),
+            });
 
-          if (verificationResponse.ok) {
-            handlePaymentSuccess(response);
-          } else {
-            alert('Payment verification failed. Please contact support.');
+            if (verificationResponse.ok) {
+              await handlePaymentSuccess(response);
+            } else {
+              const error = await verificationResponse.json();
+              setPaymentError('Payment verification failed: ' + (error.message || 'Unknown error'));
+            }
+          } catch (error) {
+            console.error('Payment verification error:', error);
+            setPaymentError('Payment verification error. Please contact support.');
+          }
+        },
+        modal: {
+          ondismiss: () => {
+            setPaymentError('Payment cancelled. Please try again.');
           }
         },
         prefill: {
@@ -178,20 +203,21 @@ export default function CheckoutPage() {
 
       const razorpay = new window.Razorpay(options);
       razorpay.open();
-    } catch (error) {
+    } catch (error: any) {
       console.error('Payment initialization failed:', error);
-      alert('Failed to initialize payment. Please try again.');
+      setPaymentError(error.message || 'Failed to initialize payment. Please try again.');
     }
   };
 
   const handlePaymentSuccess = async (response: any) => {
     try {
-      // Here you would typically make an API call to your backend
-      // to verify the payment and create the order
-      await new Promise(resolve => setTimeout(resolve, 1000));
+      console.log('Payment successful:', response);
+      // Create order in database
+      await createOrder();
       router.push('/(shop)/checkout/success');
     } catch (error) {
-      alert('Error processing payment. Please try again.');
+      console.error('Error processing payment success:', error);
+      setPaymentError('Error processing payment success. Please contact support.');
     }
   };
 
@@ -234,8 +260,7 @@ export default function CheckoutPage() {
       if (selectedOption?.gateway === 'cod') {
         // Create order for Cash on Delivery
         await createOrder();
-        alert('Order placed successfully! You can pay on delivery.');
-        router.push('/(shop)/checkout/success');
+        router.push('/(shop)/checkout/success?method=cod');
         return;
       }
 
@@ -244,8 +269,9 @@ export default function CheckoutPage() {
         // Initialize Razorpay for online payments
         await initializeRazorpay();
       }
-    } catch (error) {
-      alert('Payment failed. Please try again.');
+    } catch (error: any) {
+      console.error('Payment error:', error);
+      setPaymentError(error.message || 'Payment failed. Please try again.');
     } finally {
       setIsProcessing(false);
     }

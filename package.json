@@ -1,6 +1,7 @@
 {
   "name": "shopping-complex",
-  "version": "0.1.0",
+  "version": "1.0.0",
+  "description": "Professional e-commerce application built with Next.js 16 and React 19",
   "private": true,
   "scripts": {
     "dev": "next dev",

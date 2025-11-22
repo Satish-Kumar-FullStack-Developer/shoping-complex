@@ -29,10 +29,10 @@ const footerLinks: FooterLinksSection = {
     { name: "YouTube", href: "#", icon: FiYoutube }
   ],
   "Make Money with Us": [
-    { name: "Sell on MultiShop", href: "/sell" },
+    { name: "Sell on Shopping Complex", href: "/sell" },
     { name: "Become an Affiliate", href: "/affiliate" },
     { name: "Advertise Your Products", href: "/advertise" },
-    { name: "MultiShop Global Selling", href: "/global-selling" }
+    { name: "Shopping Complex Global Selling", href: "/global-selling" }
   ],
   "Let Us Help You": [
     { name: "Your Account", href: "/account" },
